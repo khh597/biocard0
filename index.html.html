@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>세포 유기적 구성 마스터 + 설명</title>
+    <style>
+        :root { --p: #2563eb; --s: #059669; --bg: #f8fafc; }
+        body { font-family: 'Pretendard', sans-serif; background: var(--bg); margin: 0; padding-bottom: 140px; user-select: none; }
+        .header { background: #1e293b; color: white; padding: 15px; text-align: center; }
+        .tabs { display: flex; justify-content: center; gap: 10px; margin-top: 10px; }
+        .tab { padding: 8px 20px; border-radius: 20px; border: none; background: #475569; color: white; cursor: pointer; font-weight: bold; }
+        .tab.active { background: var(--p); }
+
+        .pool-label { padding: 15px 15px 5px; font-weight: bold; color: #475569; font-size: 14px; }
+        .pool { background: #cbd5e1; border: 2px dashed #64748b; border-radius: 12px; margin: 0 15px 20px; min-height: 100px; display: flex; flex-wrap: wrap; gap: 8px; padding: 15px; justify-content: center; }
+
+        .zones { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; padding: 0 15px; }
+        .zone { background: white; border-radius: 12px; min-height: 380px; display: flex; flex-direction: column; border: 2px solid #e2e8f0; }
+        .zone-h { background: #f1f5f9; padding: 12px; text-align: center; font-weight: bold; border-radius: 10px 10px 0 0; border-bottom: 1px solid #e2e8f0; }
+        .zone-c { flex: 1; padding: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
+
+        .card { 
+            width: 80px; height: 52px; background: white; border: 2px solid #94a3b8; border-radius: 8px; 
+            display: flex; align-items: center; justify-content: center; padding: 4px; cursor: grab; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1); font-size: 12px; font-weight: bold; text-align: center;
+            word-break: keep-all; line-height: 1.2;
+        }
+        .card:active { cursor: grabbing; }
+        .dragging { opacity: 0.3; }
+
+        /* 하단 설명바 */
+        #info-bar { 
+            position: fixed; bottom: 85px; left: 50%; transform: translateX(-50%); 
+            width: 90%; max-width: 500px; background: #1e293b; color: white; 
+            padding: 12px 20px; border-radius: 15px; font-size: 14px; 
+            display: none; z-index: 1000; box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            text-align: center; line-height: 1.4;
+        }
+
+        .bottom { position: fixed; bottom: 0; width: 100%; background: white; padding: 15px; display: flex; gap: 10px; border-top: 1px solid #ddd; z-index: 100; }
+        .btn { flex: 1; padding: 15px; border-radius: 10px; border: none; font-weight: bold; cursor: pointer; font-size: 16px; }
+        .btn-check { background: var(--p); color: white; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h2 style="margin:0; font-size: 18px;">🔬 유기적 구성 마스터 (40개 항목 + 상세 설명)</h2>
+    <div class="tabs">
+        <button class="tab active" onclick="setMode('animal')">동물체</button>
+        <button class="tab" onclick="setMode('plant')">식물체</button>
+    </div>
+</div>
+
+<div class="pool-label">📦 카드를 옮기면 하단에 설명이 나타납니다.</div>
+<div class="pool" id="pool" ondragover="allowDrop(event)" ondrop="handleDrop(event, 'pool')"></div>
+
+<div class="zones" id="zones"></div>
+
+<div id="info-bar"></div>
+
+<div class="bottom">
+    <button class="btn" style="background:#e2e8f0; color:#475569;" onclick="init()">초기화</button>
+    <button class="btn btn-check" onclick="check()">결과 및 정답 확인</button>
+</div>
+
+<script>
+const DATA = {
+    animal: {
+        steps: ['세포', '조직', '기관', '기관계', '개체'],
+        cards: [
+            {n:'적혈구', z:'세포', d:'헤모글로빈을 통해 산소를 운반하는 세포입니다.'},
+            {n:'백혈구', z:'세포', d:'몸에 침입한 세균을 잡아먹는 식균 작용을 합니다.'},
+            {n:'신경세포', z:'세포', d:'자극을 받아들이고 신호를 전달하는 구조입니다.'},
+            {n:'근육세포', z:'세포', d:'수축과 이완을 통해 몸의 움직임을 만듭니다.'},
+            {n:'골세포', z:'세포', d:'뼈 조직을 형성하고 유지하는 세포입니다.'},
+            {n:'지방세포', z:'세포', d:'에너지를 지방 형태로 저장하는 세포입니다.'},
+            {n:'상피세포', z:'세포', d:'몸의 표면이나 내장 기관의 안벽을 덮는 세포입니다.'},
+            {n:'색소세포', z:'세포', d:'멜라닌 등을 통해 피부나 눈의 색을 결정합니다.'},
+            {n:'상피조직', z:'조직', d:'몸의 표면이나 기관 내부를 보호하는 조직입니다.'},
+            {n:'결합조직', z:'조직', d:'기관 사이를 메우거나 연결하여 지지하는 조직입니다.'},
+            {n:'근육조직', z:'조직', d:'근육세포가 모여 운동 기능을 수행하는 조직입니다.'},
+            {n:'신경조직', z:'조직', d:'자극 전달과 정보 처리를 담당하는 조직입니다.'},
+            {n:'혈액', z:'조직', d:'액체 상태의 결합 조직으로 물질을 운반합니다.'},
+            {n:'연골', z:'조직', d:'뼈보다 부드럽고 탄력이 있는 지지 조직입니다.'},
+            {n:'인대', z:'조직', d:'뼈와 뼈를 연결하여 관절을 지지하는 조직입니다.'},
+            {n:'힘줄', z:'조직', d:'근육과 뼈를 연결하여 힘을 전달하는 조직입니다.'},
+            {n:'심장', z:'기관', d:'혈액을 온몸으로 순환시키는 펌프 역할을 합니다.'},
+            {n:'위', z:'기관', d:'강한 산성과 효소로 단백질을 소화하는 주머니입니다.'},
+            {n:'간', z:'기관', d:'해독 작용, 쓸개즙 생성 등 대사 기능을 담당합니다.'},
+            {n:'폐', z:'기관', d:'공기 중의 산소와 이산화탄소를 교환하는 기관입니다.'},
+            {n:'콩팥', z:'기관', d:'혈액 속의 노폐물을 걸러 오줌을 만드는 기관입니다.'},
+            {n:'소장', z:'기관', d:'영양분을 최종적으로 소화하고 흡수하는 긴 관입니다.'},
+            {n:'대장', z:'기관', d:'수분을 흡수하고 찌꺼기를 배출하는 기관입니다.'},
+            {n:'이자', z:'기관', d:'소화 효소와 인슐린 등의 호르몬을 분비합니다.'},
+            {n:'소화계', z:'기관계', d:'음식물을 분해하여 영양분을 흡수하는 계통입니다.'},
+            {n:'순환계', z:'기관계', d:'혈액을 통해 산소와 영양분을 운반하는 계통입니다.'},
+            {n:'호흡계', z:'기관계', d:'기체 교환을 담당하는 기관들의 모임입니다.'},
+            {n:'배설계', z:'기관계', d:'노폐물을 걸러 몸 밖으로 내보내는 계통입니다.'},
+            {n:'신경계', z:'기관계', d:'자극에 반응하고 신체 기능을 조절하는 계통입니다.'},
+            {n:'골격계', z:'기관계', d:'뼈와 연골로 몸의 형태를 유지하는 계통입니다.'},
+            {n:'내분비계', z:'기관계', d:'호르몬을 분비하여 신체 균형을 맞추는 계통입니다.'},
+            {n:'면역계', z:'기관계', d:'외부 항원에 맞서 몸을 방어하는 계통입니다.'},
+            {n:'사람', z:'개체', d:'독립된 생명 현상을 유지하는 통합된 생명체입니다.'},
+            {n:'호랑이', z:'개체', d:'포유류 고양이과에 속하는 독립된 개체입니다.'},
+            {n:'고래', z:'개체', d:'물속에서 생활하는 독립된 포유류 개체입니다.'},
+            {n:'독수리', z:'개체', d:'하늘을 날 수 있는 독립된 조류 개체입니다.'},
+            {n:'코끼리', z:'개체', d:'가장 덩치가 큰 육상 포유류 개체입니다.'},
+            {n:'기린', z:'개체', d:'목이 길어 높은 곳의 잎을 먹는 개체입니다.'},
+            {n:'거북이', z:'개체', d:'딱딱한 껍데기를 가진 파충류 개체입니다.'},
+            {n:'토끼', z:'개체', d:'귀가 길고 풀을 먹고 사는 포유류 개체입니다.'}
+        ]
+    },
+    plant: {
+        steps: ['세포', '조직', '조직계', '기관', '개체'],
+        cards: [
+            {n:'표피세포', z:'세포', d:'식물체의 겉면을 싸서 내부를 보호하는 세포입니다.'},
+            {n:'공변세포', z:'세포', d:'잎의 뒷면에 있으며 기공을 형성하는 세포입니다.'},
+            {n:'물관세포', z:'세포', d:'뿌리에서 흡수한 물이 이동하는 통로 세포입니다.'},
+            {n:'체관세포', z:'세포', d:'잎에서 만든 양분이 이동하는 통로 세포입니다.'},
+            {n:'뿌리털세포', z:'세포', d:'뿌리 표면적을 넓혀 물 흡수를 돕는 세포입니다.'},
+            {n:'유세포', z:'세포', d:'대사 활동이 왕성하며 광합성을 수행하는 세포입니다.'},
+            {n:'후각세포', z:'세포', d:'세포벽이 두꺼워 식물체를 지지하는 세포입니다.'},
+            {n:'후벽세포', z:'세포', d:'매우 두꺼운 벽을 가져 단단하게 지지하는 세포입니다.'},
+            {n:'표피조직', z:'조직', d:'식물 표면을 덮는 한 층의 세포 집단입니다.'},
+            {n:'울타리조직', z:'조직', d:'잎 상부에서 광합성을 집중적으로 하는 조직입니다.'},
+            {n:'해면조직', z:'조직', d:'세포 사이 간격이 넓어 기체 이동을 돕는 조직입니다.'},
+            {n:'물관부', z:'조직', d:'물관과 유조직 등이 모여 물을 운반하는 조직입니다.'},
+            {n:'체관부', z:'조직', d:'체관과 유조직 등이 모여 양분을 운반하는 조직입니다.'},
+            {n:'형성층', z:'조직', d:'부피 생장을 담당하는 분열 조직입니다.'},
+            {n:'생장점', z:'조직', d:'뿌리나 줄기 끝에서 길이 생장을 담당합니다.'},
+            {n:'코르크조직', z:'조직', d:'죽은 세포로 구성되어 줄기 겉면을 보호합니다.'},
+            {n:'표피조직계', z:'조직계', d:'표피와 공변세포 등이 모여 보호를 담당합니다.'},
+            {n:'관다발조직계', z:'조직계', d:'물관부와 체관부가 모여 물질 운반을 담당합니다.'},
+            {n:'기본조직계', z:'조직계', d:'유조직 등이 모여 양분을 만들고 저장합니다.'},
+            {n:'분열조직계', z:'조직계', d:'활발하게 세포 분열을 하는 조직들의 모임입니다.'},
+            {n:'통도조직계', z:'조직계', d:'수분과 영양분 통로를 담당하는 체계입니다.'},
+            {n:'저장조직계', z:'조직계', d:'영양분을 축적하는 기능을 담당하는 조직계입니다.'},
+            {n:'지지조직계', z:'조직계', d:'식물이 서 있을 수 있게 지탱해주는 조직계입니다.'},
+            {n:'동화조직계', z:'조직계', d:'광합성을 통해 양분을 합성하는 조직계입니다.'},
+            {n:'뿌리', z:'기관', d:'물과 무기 양분을 흡수하고 몸을 지탱하는 기관입니다.'},
+            {n:'줄기', z:'기관', d:'물질 운반과 식물체 지지 역할을 하는 기관입니다.'},
+            {n:'잎', z:'기관', d:'광합성과 증산 작용을 수행하는 기관입니다.'},
+            {n:'꽃', z:'기관', d:'씨앗을 만들기 위한 생식 기능을 담당하는 기관입니다.'},
+            {n:'열매', z:'기관', d:'씨앗을 보호하고 멀리 퍼뜨리는 역할을 합니다.'},
+            {n:'씨앗', z:'기관', d:'장래에 식물이 될 배를 보호하고 있는 기관입니다.'},
+            {n:'꽃봉오리', z:'기관', d:'꽃이 피기 전 단계의 기관입니다.'},
+            {n:'떡잎', z:'기관', d:'씨앗에서 처음 나오는 어린 잎 기관입니다.'},
+            {n:'해바라기', z:'개체', d:'모든 기관이 모여 독립된 생활을 하는 식물입니다.'},
+            {n:'소나무', z:'개체', d:'겉씨식물을 대표하는 독립된 개체입니다.'},
+            {n:'사과나무', z:'개체', d:'열매를 맺는 장미과 목본 식물 개체입니다.'},
+            {n:'민들레', z:'개체', d:'국화과에 속하는 독립된 초본 식물 개체입니다.'},
+            {n:'선인장', z:'개체', d:'건조한 환경에 적응하여 사는 독립된 개체입니다.'},
+            {n:'벼', z:'개체', d:'곡물을 생산하는 외떡잎식물 개체입니다.'},
+            {n:'장미', z:'개체', d:'관상용으로 많이 재배되는 쌍떡잎식물 개체입니다.'},
+            {n:'고사리', z:'개체', d:'포자로 번식하는 양치식물 개체입니다.'}
+        ]
+    }
+};
+
+let mode = 'animal';
+let dragged = null;
+
+function setMode(m) {
+    mode = m;
+    document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.innerText.includes(m==='animal'?'동물':'식물')));
+    init();
+}
+
+function init() {
+    const d = DATA[mode];
+    const pool = document.getElementById('pool');
+    const zones = document.getElementById('zones');
+    pool.innerHTML = ''; zones.innerHTML = '';
+    document.getElementById('info-bar').style.display = 'none';
+
+    d.steps.forEach(s => {
+        const z = document.createElement('div');
+        z.className = 'zone';
+        z.innerHTML = `<div class="zone-h">${s}</div><div class="zone-c" data-z="${s}" ondragover="allowDrop(event)" ondrop="handleDrop(event)"></div>`;
+        zones.appendChild(z);
+    });
+
+    const shuffled = [...d.cards].sort(() => Math.random() - 0.5);
+    shuffled.forEach((c, i) => {
+        const el = document.createElement('div');
+        el.className = 'card';
+        el.draggable = true;
+        el.id = 'c' + i;
+        el.dataset.z = c.z;
+        el.dataset.d = c.d; // 설명 데이터 저장
+        el.innerText = c.n;
+        el.ondragstart = (e) => { dragged = el; el.classList.add('dragging'); };
+        el.ondragend = () => el.classList.remove('dragging');
+        pool.appendChild(el);
+    });
+}
+
+function allowDrop(e) { e.preventDefault(); }
+
+function handleDrop(e) {
+    e.preventDefault();
+    const target = e.target.closest('.zone-c') || document.getElementById('pool');
+    target.appendChild(dragged);
+
+    // 설명창 표시 로직
+    const infoBar = document.getElementById('info-bar');
+    infoBar.innerHTML = `<strong>${dragged.innerText}</strong>: ${dragged.dataset.d}`;
+    infoBar.style.display = 'block';
+    
+    // 4초 후 자동으로 설명창 숨기기 (사용자가 계속 이동할 수 있도록)
+    setTimeout(() => { infoBar.style.display = 'none'; }, 4000);
+}
+
+function check() {
+    const cards = document.querySelectorAll('.card');
+    let score = 0;
+    cards.forEach(c => {
+        const pz = c.parentElement.dataset.z;
+        if(pz === c.dataset.z) {
+            c.style.borderColor = '#059669';
+            c.style.background = '#f0fdf4';
+            score++;
+        } else {
+            c.style.borderColor = '#dc2626';
+            c.style.background = '#fef2f2';
+        }
+    });
+    alert(`결과: ${score} / ${cards.length} 개 정답입니다!`);
+}
+
+init();
+</script>
+</body>
+</html>
